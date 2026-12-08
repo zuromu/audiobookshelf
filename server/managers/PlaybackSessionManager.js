@@ -392,7 +392,8 @@ class PlaybackSessionManager {
       libraryItemId: libraryItem.id,
       episodeId: session.episodeId,
       // duration no longer required (v2.15.1) but used if available
-      duration: syncData.duration || session.duration || 0,
+      // Prefer the duration of the media in the session over the one sent by the client
+      duration: session.duration || syncData.duration || 0,
       currentTime: syncData.currentTime,
       progress: session.progress,
       markAsFinishedTimeRemaining: library.librarySettings.markAsFinishedTimeRemaining,
