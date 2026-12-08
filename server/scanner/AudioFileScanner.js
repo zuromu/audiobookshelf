@@ -289,9 +289,9 @@ class AudioFileScanner {
         value = value.trim() // Trim whitespace
 
         if (mapping.key === 'narrators') {
-          bookMetadata.narrators = parseNameString.parse(value)?.names || []
+          bookMetadata.narrators = parseNameString.parse(value, { fixCase: false })?.names || []
         } else if (mapping.key === 'authors') {
-          bookMetadata.authors = parseNameString.parse(value)?.names || []
+          bookMetadata.authors = parseNameString.parse(value, { fixCase: false })?.names || []
         } else if (mapping.key === 'genres') {
           bookMetadata.genres = this.parseGenresString(value)
         } else if (mapping.key === 'series') {

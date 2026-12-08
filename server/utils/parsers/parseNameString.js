@@ -5,8 +5,8 @@
 //
 const parseFullName = require('./parseFullName')
 
-function parseName(name) {
-  var parts = parseFullName(name)
+function parseName(name, fixCase = true) {
+  var parts = parseFullName(name, 'all', fixCase ? -1 : 0)
   var firstName = parts.first
   if (firstName && parts.middle) firstName += ' ' + parts.middle
 
@@ -61,9 +61,10 @@ module.exports.dedupeNames = dedupeNames
  * Parses a name string into an array of names
  *
  * @param {string} nameString - The name string to parse
+ * @param {{ fixCase?: boolean }} [options] - Set fixCase to false to keep the capitalization of the input, e.g. for embedded tags
  * @returns {{ names: string[] }} Array of names
  */
-module.exports.parse = (nameString) => {
+module.exports.parse = (nameString, { fixCase = true } = {}) => {
   if (!nameString) return null
 
   let splitNames = []
@@ -92,7 +93,7 @@ module.exports.parse = (nameString) => {
 
   // 1 name FIRST LAST
   if (splitNames.length === 1) {
-    names.push(parseName(nameString))
+    names.push(parseName(nameString, fixCase))
   } else {
     // Determines whether this is formatted as last, first or first last (only if using comma separator)
     // Example: "Smith; James Jones" -> ["Smith", "James Jones"]
@@ -115,7 +116,7 @@ module.exports.parse = (nameString) => {
       }
     } else {
       splitNames.forEach((segment) => {
-        names.push(parseName(segment))
+        names.push(parseName(segment, fixCase))
       })
     }
   }
