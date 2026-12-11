@@ -3,6 +3,7 @@ const { Sequelize } = require('sequelize')
 const sinon = require('sinon')
 
 const Database = require('../../../server/Database')
+const SocketAuthority = require('../../../server/SocketAuthority')
 const AuthorController = require('../../../server/controllers/AuthorController')
 const AuthorFinder = require('../../../server/finders/AuthorFinder')
 const Logger = require('../../../server/Logger')
@@ -23,6 +24,7 @@ describe('AuthorController', () => {
 
   afterEach(async () => {
     sinon.restore()
+    SocketAuthority.clients = {}
 
     // Clear all tables
     await Database.sequelize.sync({ force: true })
@@ -66,6 +68,36 @@ describe('AuthorController', () => {
 
       const stored = await Database.authorModel.findByPk(author.id)
       expect(stored.description).to.equal(safeDescription)
+    })
+
+    it('should only emit author_updated to users that can access the author library', async () => {
+      const author = await createAuthor()
+      const allowedEmit = sinon.spy()
+      const deniedEmit = sinon.spy()
+      SocketAuthority.clients = {
+        allowed: {
+          user: { checkCanAccessLibrary: (libraryId) => libraryId === author.libraryId },
+          socket: { emit: allowedEmit }
+        },
+        denied: {
+          user: { checkCanAccessLibrary: () => false },
+          socket: { emit: deniedEmit }
+        }
+      }
+      const fakeReq = {
+        body: {
+          description: '<p>Updated</p>'
+        },
+        author
+      }
+      const fakeRes = {
+        json: sinon.spy()
+      }
+
+      await AuthorController.update(fakeReq, fakeRes)
+
+      expect(allowedEmit.calledWith('author_updated')).to.be.true
+      expect(deniedEmit.called).to.be.false
     })
 
     it('should store null when sanitizing leaves an empty description', async () => {

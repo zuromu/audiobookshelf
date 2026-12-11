@@ -21,7 +21,7 @@ class TaskManager {
    */
   addTask(task) {
     this.tasks.push(task)
-    SocketAuthority.emitter('task_started', task.toJSON())
+    this.emitTask('task_started', task)
   }
 
   /**
@@ -32,7 +32,23 @@ class TaskManager {
   taskFinished(task) {
     if (this.tasks.some((t) => t.id === task.id)) {
       this.tasks = this.tasks.filter((t) => t.id !== task.id)
-      SocketAuthority.emitter('task_finished', task.toJSON())
+      this.emitTask('task_finished', task)
+    }
+  }
+
+  /**
+   * Emit a task event to users that can access the task library.
+   * Tasks without a library (e.g. tasks that expose server file paths) are admin only.
+   *
+   * @param {string} evt
+   * @param {Task} task
+   */
+  emitTask(evt, task) {
+    const libraryId = task.data?.libraryId
+    if (libraryId) {
+      SocketAuthority.libraryEmitter(evt, task.toJSON(), libraryId)
+    } else {
+      SocketAuthority.adminEmitter(evt, task.toJSON())
     }
   }
 
@@ -64,7 +80,7 @@ class TaskManager {
     const task = new Task()
     task.setData(action, titleString, descriptionString, false)
     task.setFailed(errorMessageString)
-    SocketAuthority.emitter('task_started', task.toJSON())
+    this.emitTask('task_started', task)
     return task
   }
 }

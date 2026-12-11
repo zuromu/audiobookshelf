@@ -47,7 +47,12 @@ class PodcastManager {
       var itemDownloads = this.getEpisodeDownloadsInQueue(libraryItemId)
       Logger.info(`[PodcastManager] Clearing downloads in queue for item "${libraryItemId}" (${itemDownloads.length})`)
       this.downloadQueue = this.downloadQueue.filter((d) => d.libraryItemId !== libraryItemId)
-      SocketAuthority.emitter('episode_download_queue_cleared', libraryItemId)
+      const libraryId = itemDownloads[0]?.libraryId
+      if (libraryId) {
+        SocketAuthority.libraryEmitter('episode_download_queue_cleared', libraryItemId, libraryId)
+      } else {
+        SocketAuthority.adminEmitter('episode_download_queue_cleared', libraryItemId)
+      }
     }
   }
 
@@ -82,7 +87,7 @@ class PodcastManager {
         return
       }
       this.downloadQueue.push(podcastEpisodeDownload)
-      SocketAuthority.emitter('episode_download_queued', podcastEpisodeDownload.toJSONForClient())
+      SocketAuthority.libraryEmitter('episode_download_queued', podcastEpisodeDownload.toJSONForClient(), podcastEpisodeDownload.libraryId)
       return
     }
 
@@ -101,7 +106,7 @@ class PodcastManager {
     }
     const task = TaskManager.createAndAddTask('download-podcast-episode', taskTitleString, taskDescriptionString, false, taskData)
 
-    SocketAuthority.emitter('episode_download_started', podcastEpisodeDownload.toJSONForClient())
+    SocketAuthority.libraryEmitter('episode_download_started', podcastEpisodeDownload.toJSONForClient(), podcastEpisodeDownload.libraryId)
     this.currentDownload = podcastEpisodeDownload
 
     // If this file already exists then append a uuid to the filename
@@ -174,7 +179,7 @@ class PodcastManager {
 
     TaskManager.taskFinished(task)
 
-    SocketAuthority.emitter('episode_download_finished', this.currentDownload.toJSONForClient())
+    SocketAuthority.libraryEmitter('episode_download_finished', this.currentDownload.toJSONForClient(), this.currentDownload.libraryId)
 
     Watcher.removeIgnoreDir(this.currentDownload.libraryItem.path)
 
