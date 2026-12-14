@@ -221,21 +221,23 @@ class Server {
   }
 
   /**
-   * Listen for SIGINT and uncaught exceptions
+   * Listen for shutdown signals and uncaught exceptions
    */
   initProcessEventListeners() {
-    let sigintAlreadyReceived = false
-    process.on('SIGINT', async () => {
-      if (!sigintAlreadyReceived) {
-        sigintAlreadyReceived = true
-        Logger.info('SIGINT (Ctrl+C) received. Shutting down...')
+    let shutdownAlreadyReceived = false
+    const handleShutdownSignal = async (signal) => {
+      if (!shutdownAlreadyReceived) {
+        shutdownAlreadyReceived = true
+        Logger.info(`${signal} received. Shutting down...`)
         await this.stop()
         Logger.info('Server stopped. Exiting.')
       } else {
-        Logger.info('SIGINT (Ctrl+C) received again. Exiting immediately.')
+        Logger.info(`${signal} received again. Exiting immediately.`)
       }
       process.exit(0)
-    })
+    }
+    process.on('SIGINT', () => handleShutdownSignal('SIGINT (Ctrl+C)'))
+    process.on('SIGTERM', () => handleShutdownSignal('SIGTERM'))
 
     /**
      * @see https://nodejs.org/api/process.html#event-uncaughtexceptionmonitor
@@ -546,7 +548,7 @@ class Server {
 
   /**
    * Gracefully stop server
-   * Stops watcher and socket server
+   * Stops watcher, socket server and database
    */
   async stop() {
     Logger.info('=== Stopping Server ===')
@@ -556,6 +558,8 @@ class Server {
     Logger.info('[Server] Closing HTTP Server')
     await new Promise((resolve) => this.server.close(resolve))
     Logger.info('[Server] HTTP Server Closed')
+    await Database.disconnect()
+    Logger.info('[Server] Database Closed')
   }
 }
 module.exports = Server

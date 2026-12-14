@@ -134,4 +134,21 @@ describe('TokenManager', () => {
       expect(result).to.equal(null)
     })
   })
+
+  describe('rotateTokensForSession', () => {
+    it('returns null instead of crashing when the session is removed during rotation', async () => {
+      const session = { id: 'session-removed', refreshToken: 'refresh-old', expiresAt: new Date() }
+      const user = { id: userId, username: 'testuser' }
+      sinon.stub(Database, 'sessionModel').get(() => ({
+        update: sinon.stub().resolves([0]),
+        findOne: sinon.stub().resolves(null)
+      }))
+
+      const res = { cookie: sinon.spy() }
+      const tokens = await tokenManager.rotateTokensForSession(session, user, { headers: {} }, res)
+
+      expect(tokens).to.equal(null)
+      expect(res.cookie.called).to.be.false
+    })
+  })
 })

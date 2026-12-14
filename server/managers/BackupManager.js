@@ -409,22 +409,28 @@ class BackupManager {
     const db = new sqlite3.Database(Database.dbPath)
     const dbFilePath = Path.join(global.ConfigPath, `absdatabase.${backup.id}.sqlite`)
     return new Promise(async (resolve, reject) => {
-      const backup = db.backup(dbFilePath)
-      backup.step(-1)
-      backup.finish()
+      try {
+        const backup = db.backup(dbFilePath)
+        backup.step(-1)
+        backup.finish()
 
-      // Max time ~2 mins
-      for (let i = 0; i < 240; i++) {
-        if (backup.completed) {
-          return resolve(dbFilePath)
-        } else if (backup.failed) {
-          return reject(backup.message || 'Unknown failure reason')
+        // Max time ~2 mins
+        for (let i = 0; i < 240; i++) {
+          if (backup.completed) {
+            return resolve(dbFilePath)
+          } else if (backup.failed) {
+            return reject(backup.message || 'Unknown failure reason')
+          }
+          await new Promise((r) => setTimeout(r, 500))
         }
-        await new Promise((r) => setTimeout(r, 500))
-      }
 
-      Logger.error(`[BackupManager] Backup sqlite timed out`)
-      reject('Backup timed out')
+        Logger.error(`[BackupManager] Backup sqlite timed out`)
+        reject('Backup timed out')
+      } finally {
+        db.close((error) => {
+          if (error) Logger.error(`[BackupManager] Failed to close sqlite db`, error)
+        })
+      }
     })
   }
 

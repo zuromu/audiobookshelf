@@ -205,7 +205,7 @@ class TokenManager {
    * @param {import('express').Request} req
    * @param {import('express').Response} res
    * @param {boolean} gracePeriod - whether to use the grace period
-   * @returns {Promise<{ accessToken:string, refreshToken:string }>}
+   * @returns {Promise<{ accessToken:string, refreshToken:string }|null>} null when the session was removed concurrently
    */
   async rotateTokensForSession(session, user, req, res, gracePeriod = true) {
     const previousRefreshToken = session.refreshToken
@@ -246,6 +246,10 @@ class TokenManager {
       Logger.debug(`[TokenManager] Race condition in rotateTokensForSession for user ${user.id}, getting new token`)
 
       const updatedSession = await Database.sessionModel.findOne({ where: { id: session.id } })
+      if (!updatedSession) {
+        Logger.warn(`[TokenManager] Session ${session.id} was removed during token rotation`)
+        return null
+      }
 
       newRefreshToken = updatedSession.refreshToken
       session.refreshToken = updatedSession.refreshToken
@@ -419,6 +423,11 @@ class TokenManager {
       }
 
       const newTokens = await this.rotateTokensForSession(session, user, req, res)
+      if (!newTokens) {
+        return {
+          error: 'Invalid refresh token'
+        }
+      }
       return {
         accessToken: newTokens.accessToken,
         refreshToken: newTokens.refreshToken,
@@ -487,6 +496,8 @@ class TokenManager {
             userId: user.id
           }
         })
+
+        if (!newTokens) return null
 
         return {
           accessToken: newTokens.accessToken,
