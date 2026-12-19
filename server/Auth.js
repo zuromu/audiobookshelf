@@ -346,8 +346,8 @@ class Auth {
     })
 
     // openid strategy login route (this redirects to the configured openid login provider)
-    router.get('/auth/openid', (req, res) => {
-      const authorizationUrlResponse = this.oidcAuthStrategy.getAuthorizationUrl(req)
+    router.get('/auth/openid', async (req, res) => {
+      const authorizationUrlResponse = await this.oidcAuthStrategy.getAuthorizationUrl(req)
 
       if (authorizationUrlResponse.error) {
         return res.status(authorizationUrlResponse.status).send(authorizationUrlResponse.error)

@@ -1,4 +1,5 @@
 const { LRUCache } = require('lru-cache')
+const { X509Certificate } = require('crypto')
 const { Request, Response } = require('express')
 const passport = require('passport')
 const OpenIDClient = require('openid-client')
@@ -283,17 +284,66 @@ class OidcAuthStrategy {
   }
 
   /**
+   * Check the certificates published in the identity provider's JWKS for expiration.
+   * A JWKS can hold several keys (e.g. during a key rollover), so it is only an error
+   * when none of the published certificates is currently valid.
+   * @returns {Promise<string|null>} An error message for the login screen, or null when a certificate is usable
+   */
+  async getIdpSigningCertificateError() {
+    const jwksUrl = global.ServerSettings.authOpenIDJwksURL
+    if (!jwksUrl) return null
+
+    let jwks
+    try {
+      const { data } = await axios.get(jwksUrl, { timeout: 10000 })
+      jwks = data
+    } catch (error) {
+      // Do not block login because the JWKS could not be fetched; token validation will fail on its own if needed
+      Logger.error(`[OidcAuth] Failed to fetch JWKS from "${jwksUrl}": ${error.message}`)
+      return null
+    }
+
+    const certificates = []
+    for (const key of jwks?.keys || []) {
+      for (const x5c of key.x5c || []) {
+        try {
+          certificates.push(new X509Certificate(Buffer.from(x5c, 'base64')))
+        } catch (error) {
+          Logger.warn(`[OidcAuth] Ignoring invalid certificate in JWKS: ${error.message}`)
+        }
+      }
+    }
+    if (!certificates.length) return null
+
+    const now = Date.now()
+    const isCurrentlyValid = (cert) => cert.validFromDate.getTime() <= now && now <= cert.validToDate.getTime()
+    if (certificates.some(isCurrentlyValid)) return null
+
+    const latestExpiry = new Date(Math.max(...certificates.map((cert) => cert.validToDate.getTime())))
+    return `Your identity provider's signing certificate is invalid or expired (expired ${latestExpiry.toISOString().slice(0, 10)}). Please contact an administrator.`
+  }
+
+  /**
    * Get the authorization URL for OpenID Connect
    * Calls client manually because the strategy does not support forwarding the code challenge for the mobile flow
    * @param {Request} req
-   * @returns {{ authorizationUrl: string }|{status: number, error: string}}
+   * @returns {Promise<{ authorizationUrl: string }|{status: number, error: string}>}
    */
-  getAuthorizationUrl(req) {
+  async getAuthorizationUrl(req) {
     const client = this.getClient()
     const strategy = this.getStrategy()
     const sessionKey = strategy._key
 
     try {
+      const signingCertificateError = await this.getIdpSigningCertificateError()
+      if (signingCertificateError) {
+        Logger.error(`[OidcAuth] ${signingCertificateError}`)
+        return {
+          status: 500,
+          error: signingCertificateError
+        }
+      }
+
       const { origin } = getRequestOrigin(req)
       const hostUrl = new URL(origin)
       const isMobileFlow = req.query.response_type === 'code' || req.query.redirect_uri || req.query.code_challenge
