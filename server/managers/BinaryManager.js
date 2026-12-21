@@ -239,7 +239,9 @@ class Binary {
   async find(mainInstallDir, altInstallDir) {
     // 1. check path specified in environment variable
     const defaultPath = process.env[this.envVariable]
-    if (await this.isGood(defaultPath)) return defaultPath
+    // An explicit path is the administrator's choice: it must exist and run,
+    // but an untested version is used with a warning instead of being replaced.
+    if (await this.isGood(defaultPath, true)) return defaultPath
     // 2. find the first instance of the binary in the PATH environment variable
     if (this.type === 'executable') {
       const whichPath = which.sync(this.fileName, { nothrow: true })
@@ -278,23 +280,28 @@ class Binary {
     }
   }
 
-  async isExecutableVersionValid(executablePath) {
+  async isExecutableVersionValid(executablePath, allowUntestedVersion = false) {
     try {
       const { stdout } = await this.exec('"' + executablePath + '"' + ' -version')
       const version = stdout.match(/version\s([\d\.]+)/)?.[1]
       if (!version) return false
-      return this.validVersions.some((validVersion) => version.startsWith(validVersion))
+      if (this.validVersions.some((validVersion) => version.startsWith(validVersion))) return true
+      if (allowUntestedVersion) {
+        Logger.warn(`[Binary] ${this.name} ${version} at ${executablePath} is not a tested version (${this.validVersions.join(', ')}), using it because it was configured explicitly`)
+        return true
+      }
+      return false
     } catch (err) {
       Logger.error(`[Binary] Failed to check version of ${executablePath}`, err)
       return false
     }
   }
 
-  async isGood(binaryPath) {
+  async isGood(binaryPath, allowUntestedVersion = false) {
     try {
       if (!binaryPath || !(await fs.pathExists(binaryPath))) return false
       if (this.type === 'library') return await this.isLibraryVersionValid(binaryPath)
-      else if (this.type === 'executable') return await this.isExecutableVersionValid(binaryPath)
+      else if (this.type === 'executable') return await this.isExecutableVersionValid(binaryPath, allowUntestedVersion)
       else return true
     } catch (err) {
       Logger.error(`[Binary] Failed to check ${this.type} ${this.name} at ${binaryPath}`, err)

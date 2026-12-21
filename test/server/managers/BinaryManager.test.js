@@ -245,6 +245,17 @@ describe('Binary', () => {
       expect(isGoodStub.calledWith(defaultPath)).to.be.true
     })
 
+    it('should return the defaultPath even if its version is not supported', async () => {
+      process.env[envVariable] = defaultPath
+      isGoodStub.withArgs(defaultPath, true).resolves(true)
+      isGoodStub.withArgs(defaultPath).resolves(false)
+
+      const result = await binary.find(binary.mainInstallDir, binary.altInstallDir)
+
+      expect(result).to.equal(defaultPath)
+      expect(isGoodStub.calledWith(defaultPath, true)).to.be.true
+    })
+
     it('should return the whichPath if it exists and is a good binary', async () => {
       delete process.env[envVariable]
       isGoodStub.withArgs(undefined).resolves(false)
@@ -409,6 +420,28 @@ describe('Binary', () => {
       expect(fsPathExistsStub.calledWith(binaryPath)).to.be.true
       expect(execStub.calledOnce).to.be.true
       expect(execStub.calledWith(execCommand)).to.be.true
+    })
+
+    it('should return true for an unsupported version when the path was configured explicitly', async () => {
+      const stdout = 'ffmpeg version 7.0.2'
+      fsPathExistsStub.resolves(true)
+      execStub.resolves({ stdout })
+
+      const result = await binary.isGood(binaryPath, true)
+
+      expect(result).to.be.true
+      expect(execStub.calledOnce).to.be.true
+      expect(execStub.calledWith(execCommand)).to.be.true
+    })
+
+    it('should return false for an unsupported version when the path was not configured explicitly', async () => {
+      const stdout = 'ffmpeg version 7.0.2'
+      fsPathExistsStub.resolves(true)
+      execStub.resolves({ stdout })
+
+      const result = await binary.isGood(binaryPath)
+
+      expect(result).to.be.false
     })
 
     it('should check library version file', async () => {
