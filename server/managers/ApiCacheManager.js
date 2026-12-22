@@ -20,7 +20,7 @@ class ApiCacheManager {
   }
 
   getModelName(model) {
-    if (typeof model?.name === 'string') return model.name
+    if (model?.name != null) return String(model.name)
     if (typeof model?.model?.name === 'string') return model.model.name
     if (typeof model?.constructor?.name === 'string' && model.constructor.name !== 'Object') return model.constructor.name
     return 'unknown'
