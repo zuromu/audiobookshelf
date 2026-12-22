@@ -42,10 +42,14 @@ class CronManager {
   initOpenSessionCleanupCron() {
     cron.schedule('30 0 * * *', async () => {
       Logger.debug('[CronManager] Open session cleanup cron executing')
-      ShareManager.closeStaleOpenShareSessions()
-      await this.playbackSessionManager.closeStaleOpenSessions()
-      await Database.cleanupExpiredSessions()
-      await Database.deactivateExpiredApiKeys()
+      try {
+        ShareManager.closeStaleOpenShareSessions()
+        await this.playbackSessionManager.closeStaleOpenSessions()
+        await Database.cleanupExpiredSessions()
+        await Database.deactivateExpiredApiKeys()
+      } catch (error) {
+        Logger.error('[CronManager] Open session cleanup cron failed:', error)
+      }
     })
   }
 
@@ -69,12 +73,16 @@ class CronManager {
   startCronForLibrary(_library) {
     Logger.debug(`[CronManager] Init library scan cron for ${_library.name} on schedule ${_library.settings.autoScanCronExpression}`)
     const libScanCron = cron.schedule(_library.settings.autoScanCronExpression, async () => {
-      const library = await Database.libraryModel.findByIdWithFolders(_library.id)
-      if (!library) {
-        Logger.error(`[CronManager] Library not found for scan cron ${_library.id}`)
-      } else {
-        Logger.debug(`[CronManager] Library scan cron executing for ${library.name}`)
-        LibraryScanner.scan(library)
+      try {
+        const library = await Database.libraryModel.findByIdWithFolders(_library.id)
+        if (!library) {
+          Logger.error(`[CronManager] Library not found for scan cron ${_library.id}`)
+        } else {
+          Logger.debug(`[CronManager] Library scan cron executing for ${library.name}`)
+          LibraryScanner.scan(library)
+        }
+      } catch (error) {
+        Logger.error('[CronManager] Library scan cron failed:', error)
       }
     })
     this.libraryScanCrons.push({
