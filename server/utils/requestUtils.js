@@ -32,7 +32,8 @@ function getRequestProtocol(req) {
  */
 function getRequestOrigin(req) {
   const protocol = getRequestProtocol(req)
-  const host = req.get('host')
+  const forwardedHost = req.get('x-forwarded-host')
+  const host = forwardedHost ? forwardedHost.split(',')[0].trim() : req.get('host')
   return { protocol, host, origin: `${protocol}://${host}` }
 }
 

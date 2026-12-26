@@ -2,12 +2,13 @@ const { expect } = require('chai')
 
 const { isRequestSecure, getRequestProtocol, getRequestOrigin } = require('../../../server/utils/requestUtils')
 
-function mockReq({ secure = false, host = 'books.example.com', xForwardedProto = null } = {}) {
+function mockReq({ secure = false, host = 'books.example.com', xForwardedProto = null, xForwardedHost = null } = {}) {
   return {
     secure,
     get(header) {
       if (header === 'host') return host
       if (header === 'x-forwarded-proto') return xForwardedProto
+      if (header === 'x-forwarded-host') return xForwardedHost
       return null
     }
   }
@@ -35,6 +36,14 @@ describe('requestUtils', () => {
       protocol: 'https',
       host: 'books.example.com',
       origin: 'https://books.example.com'
+    })
+  })
+
+  it('getRequestOrigin prefers x-forwarded-host for reverse proxies', () => {
+    expect(getRequestOrigin(mockReq({ host: 'localhost', xForwardedProto: 'https', xForwardedHost: 'abs.example.com' }))).to.deep.equal({
+      protocol: 'https',
+      host: 'abs.example.com',
+      origin: 'https://abs.example.com'
     })
   })
 })
