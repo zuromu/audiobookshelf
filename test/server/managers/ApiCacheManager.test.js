@@ -107,6 +107,24 @@ describe('ApiCacheManager', () => {
 
       expect(cache.get(key)).to.be.undefined
     })
+
+    it('should clear only user-progress slices when model is a MediaProgress instance', () => {
+      class MediaProgress {
+        static options = { name: { singular: 'mediaProgress', plural: 'mediaProgresses' } }
+      }
+      const instance = new MediaProgress()
+      const statsKey = JSON.stringify({ user: 'u', url: '/libraries/abc-123/stats' })
+      const personalizedKey = JSON.stringify({ user: 'u', url: '/libraries/abc-123/personalized?include=rssfeed,numEpisodesIncomplete' })
+      const cache = new LRUCache({ max: 10 })
+      cache.set(statsKey, { body: '{}', headers: {}, statusCode: 200 })
+      cache.set(personalizedKey, { body: '[]', headers: {}, statusCode: 200 })
+      const manager = new ApiCacheManager(cache)
+
+      manager.clear(instance, 'afterUpdate')
+
+      expect(cache.get(statsKey)).to.not.be.undefined
+      expect(cache.get(personalizedKey)).to.be.undefined
+    })
   })
 
   describe('in-flight invalidation', () => {

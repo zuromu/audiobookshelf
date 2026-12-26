@@ -28,6 +28,9 @@ class ApiCacheManager {
 
   getModelName(model) {
     const target = Array.isArray(model) ? model[0] : model
+    const singular =
+      target?.options?.name?.singular || target?.constructor?.options?.name?.singular || target?.model?.options?.name?.singular
+    if (typeof singular === 'string') return singular
     if (typeof target?.constructor?.name === 'string' && target.constructor.name !== 'Object' && target.constructor.name !== 'Function') {
       return target.constructor.name
     }
